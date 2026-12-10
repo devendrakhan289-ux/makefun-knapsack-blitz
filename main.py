@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Exact 0/1 knapsack solver (make.fun Knapsack Blitz).
 
-Reads knapsack instances from stdin and prints the optimal total value
-for each one. Two input shapes are accepted:
+The grader runs one test at a time: it hands the batch in a single file
+under /input/<id>.in and expects the answers in /output/<id>.out, one
+line per case. Standard input is closed and standard output is not read
+in the sandbox, so this program reads that input file and writes that
+output file. Outside the sandbox (no /input file present) it falls back
+to reading stdin and writing stdout, for local testing.
+
+Two input shapes are accepted:
 
   batch:  T, then T cases, each "N W" followed by N "weight value" lines
   single: one case, "N W" followed by N "weight value" lines
@@ -32,6 +38,7 @@ CPU time is measured per run and includes start-up.
 """
 
 import bisect
+import os
 import sys
 
 
@@ -252,7 +259,42 @@ def read_cases(data):
     return None
 
 
+def _read_input_file():
+    """Find the grader's input file: (stem, bytes), or None to use stdin.
+
+    The grader puts exactly one "<id>.in" file under /input (or
+    $MAKEFUN_INPUT_DIR when run outside the sandbox); the stem is the
+    test id used for the output file name.
+    """
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    try:
+        names = sorted(os.listdir(in_dir))
+    except OSError:
+        return None
+    ins = [name for name in names if name.endswith(".in")]
+    if not ins:
+        return None
+    path = os.path.join(in_dir, ins[0])
+    with open(path, "rb") as f:
+        return ins[0][:-3], f.read()
+
+
 def main():
+    found = _read_input_file()
+    if found is not None:
+        stem, raw = found
+        data = list(map(int, raw.split()))
+        cases = read_cases(data)
+        if cases is None:
+            return
+        out = [str(solve_case(n, cap, items)) for n, cap, items in cases]
+        out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+        os.makedirs(out_dir, exist_ok=True)
+        with open(os.path.join(out_dir, stem + ".out"), "w") as f:
+            f.write("\n".join(out))
+            if out:
+                f.write("\n")
+        return
     data = list(map(int, sys.stdin.buffer.read().split()))
     cases = read_cases(data)
     if cases is None:
